@@ -1,0 +1,17 @@
+{
+  "name": "workflow01-icon-processing",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "check": "node --check outputs/openai-image-proxy.mjs && node --check api/qwen-image-edit.mjs && node --check api/vectorize-png.mjs && node --check api/health.mjs",
+    "proxy": "node outputs/openai-image-proxy.mjs",
+    "web": "python3 -m http.server 8790 --bind 127.0.0.1 --directory ."
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "esm-potrace-wasm": "^0.4.4",
+    "potrace": "^2.1.8"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/qwen-image-edit",
+      "destination": "/api/qwen-image-edit"
+    },
+    {
+      "source": "/vectorize-png",
+      "destination": "/api/vectorize-png"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/health"
+    },
+    {
+      "source": "/",
+      "destination": "/outputs/workflow01-icon-processing.html"
+    }
+  ],
+  "functions": {
+    "api/*.mjs": {
+      "maxDuration": 60
+    }
+  }
+}

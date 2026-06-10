@@ -1,0 +1,2566 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工作流01-icon处理</title>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --bg-2: #111827;
+      --panel: #161b22;
+      --panel-2: #1f2937;
+      --panel-3: #0f1722;
+      --line: rgba(148, 163, 184, 0.18);
+      --line-strong: rgba(148, 163, 184, 0.32);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --soft: #cbd5e1;
+      --cyan: #22d3ee;
+      --blue: #60a5fa;
+      --violet: #8b5cf6;
+      --green: #34d399;
+      --red: #fb7185;
+      --orange: #fb923c;
+      --shadow: 0 22px 60px rgba(0, 0, 0, 0.34);
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(34, 211, 238, 0.06), transparent 320px),
+        linear-gradient(135deg, rgba(139, 92, 246, 0.08), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+      color: var(--text);
+      background: transparent;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11, 15, 20, 0.86);
+      backdrop-filter: blur(18px);
+    }
+
+    .brand {
+      display: grid;
+      gap: 4px;
+      min-width: 260px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mark {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      color: #061019;
+      font-weight: 900;
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.28);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--soft);
+      font-size: 13px;
+    }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid rgba(34, 211, 238, 0.24);
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.08);
+      color: #b6f4ff;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .mode-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--green);
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.72);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: rgba(31, 41, 55, 0.86);
+      color: var(--text);
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(34, 211, 238, 0.48);
+      background: rgba(37, 48, 66, 0.96);
+    }
+
+    .btn-primary {
+      border-color: rgba(34, 211, 238, 0.48);
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.92), rgba(96, 165, 250, 0.86));
+      color: #061019;
+      font-weight: 800;
+    }
+
+    .btn-danger {
+      border-color: rgba(251, 113, 133, 0.34);
+      color: #fecdd3;
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: minmax(280px, 330px) minmax(280px, 360px) minmax(420px, 1fr);
+      gap: 14px;
+      padding: 14px;
+      min-height: 0;
+    }
+
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(22, 27, 34, 0.88);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(17, 24, 39, 0.62);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .panel-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .panel-body {
+      padding: 14px;
+    }
+
+    .left-panel,
+    .workflow-panel,
+    .preview-panel {
+      min-height: 610px;
+    }
+
+    .left-panel .panel-body {
+      display: grid;
+      gap: 16px;
+    }
+
+    .dropzone {
+      min-height: 150px;
+      display: grid;
+      place-items: center;
+      gap: 10px;
+      padding: 18px;
+      border: 1px dashed rgba(34, 211, 238, 0.42);
+      border-radius: 8px;
+      background:
+        linear-gradient(135deg, rgba(34, 211, 238, 0.12), rgba(139, 92, 246, 0.10)),
+        rgba(15, 23, 34, 0.72);
+      text-align: center;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .dropzone.is-dragging {
+      border-color: var(--green);
+      background:
+        linear-gradient(135deg, rgba(52, 211, 153, 0.16), rgba(34, 211, 238, 0.14)),
+        rgba(15, 23, 34, 0.86);
+    }
+
+    .upload-icon {
+      width: 46px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: rgba(34, 211, 238, 0.14);
+      color: var(--cyan);
+      font-size: 24px;
+    }
+
+    .dropzone strong {
+      font-size: 15px;
+    }
+
+    .dropzone span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stat {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: rgba(31, 41, 55, 0.52);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stat-value {
+      margin-top: 4px;
+      font-size: 20px;
+      font-weight: 850;
+    }
+
+    .section {
+      display: grid;
+      gap: 10px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--soft);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .control,
+    textarea {
+      width: 100%;
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: #0d1420;
+      outline: none;
+    }
+
+    .control {
+      min-height: 38px;
+      padding: 0 10px;
+    }
+
+    .control:focus,
+    textarea:focus {
+      border-color: rgba(34, 211, 238, 0.66);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.10);
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .bg-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 42px;
+      gap: 8px;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 48px;
+      align-items: center;
+      gap: 10px;
+      min-height: 38px;
+      padding: 0 10px;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+    }
+
+    .slider-value {
+      color: var(--soft);
+      font-size: 12px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    input[type="color"] {
+      width: 42px;
+      min-height: 38px;
+      padding: 3px;
+    }
+
+    textarea {
+      min-height: 220px;
+      resize: vertical;
+      padding: 11px;
+      line-height: 1.45;
+      color: #dbeafe;
+    }
+
+    .hint {
+      padding: 11px;
+      border: 1px solid rgba(251, 146, 60, 0.24);
+      border-radius: 8px;
+      background: rgba(251, 146, 60, 0.08);
+      color: #fed7aa;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .progress-wrap {
+      display: grid;
+      gap: 8px;
+    }
+
+    .progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .progress-track {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width 0.2s ease;
+    }
+
+    .workflow-panel .panel-body {
+      display: grid;
+      gap: 12px;
+    }
+
+    .workflow-list {
+      display: grid;
+      gap: 10px;
+      padding: 2px 0;
+    }
+
+    .node {
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(31, 41, 55, 0.72), rgba(15, 23, 34, 0.88));
+      overflow: hidden;
+    }
+
+    .node::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 3px;
+      background: rgba(148, 163, 184, 0.28);
+    }
+
+    .node.is-waiting::before {
+      background: var(--orange);
+    }
+
+    .node.is-processing::before {
+      background: linear-gradient(180deg, var(--cyan), var(--violet));
+    }
+
+    .node.is-done::before {
+      background: var(--green);
+    }
+
+    .node-inner {
+      padding: 13px 13px 13px 15px;
+      display: grid;
+      gap: 7px;
+    }
+
+    .node-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .node-title {
+      font-size: 14px;
+      font-weight: 850;
+    }
+
+    .node-desc {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 58px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--soft);
+      background: rgba(148, 163, 184, 0.08);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .status-pending {
+      color: #cbd5e1;
+    }
+
+    .status-processing {
+      border-color: rgba(34, 211, 238, 0.42);
+      color: #a5f3fc;
+      background: rgba(34, 211, 238, 0.10);
+    }
+
+    .status-done {
+      border-color: rgba(52, 211, 153, 0.42);
+      color: #bbf7d0;
+      background: rgba(52, 211, 153, 0.10);
+    }
+
+    .status-failed {
+      border-color: rgba(251, 113, 133, 0.42);
+      color: #fecdd3;
+      background: rgba(251, 113, 133, 0.10);
+    }
+
+    .connector {
+      height: 20px;
+      display: grid;
+      place-items: center;
+      color: rgba(148, 163, 184, 0.78);
+    }
+
+    .prototype-card {
+      border: 1px solid rgba(139, 92, 246, 0.28);
+      border-radius: 8px;
+      background: rgba(139, 92, 246, 0.09);
+      padding: 12px;
+      color: #ddd6fe;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .preview-panel {
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .toolbar-small {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      width: 180px;
+      min-height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: #0d1420;
+      color: var(--text);
+      outline: none;
+    }
+
+    .preview-body {
+      padding: 14px;
+      overflow: auto;
+    }
+
+    .empty-state {
+      min-height: 420px;
+      display: grid;
+      place-items: center;
+      border: 1px dashed var(--line-strong);
+      border-radius: 8px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.7;
+      background: rgba(15, 23, 34, 0.46);
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .image-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(31, 41, 55, 0.58);
+      overflow: hidden;
+      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .image-card.is-active {
+      border-color: rgba(34, 211, 238, 0.76);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.10), var(--shadow);
+      transform: translateY(-1px);
+    }
+
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--line);
+    }
+
+    .preview-cell {
+      min-height: 142px;
+      padding: 10px;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      gap: 8px;
+      background:
+        linear-gradient(45deg, rgba(148, 163, 184, 0.18) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148, 163, 184, 0.18) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.18) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.18) 75%),
+        #f8fafc;
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    }
+
+    .preview-cell img {
+      width: 100%;
+      height: 116px;
+      object-fit: contain;
+      align-self: center;
+      justify-self: center;
+      border-radius: 6px;
+    }
+
+    .preview-placeholder {
+      width: 100%;
+      height: 116px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      border: 1px dashed var(--line-strong);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .preview-label {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .card-info {
+      display: grid;
+      gap: 9px;
+      padding: 11px;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .file-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 760;
+    }
+
+    .review-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .review-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #fde68a;
+    }
+
+    .review-mark.is-approved {
+      color: #bbf7d0;
+    }
+
+    .card-actions {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .icon-btn {
+      min-height: 32px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 34, 0.72);
+      color: var(--soft);
+      font-size: 13px;
+    }
+
+    .icon-btn:hover {
+      border-color: rgba(34, 211, 238, 0.48);
+      color: var(--text);
+    }
+
+    .bottom-log {
+      margin: 0 14px 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(15, 23, 34, 0.90);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .log-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      color: var(--soft);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .log {
+      height: 128px;
+      overflow: auto;
+      padding: 10px 14px;
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .log-line {
+      display: grid;
+      grid-template-columns: 76px 1fr;
+      gap: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.07);
+      padding: 2px 0;
+    }
+
+    .log-time {
+      color: #64748b;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 24px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--soft);
+      background: rgba(148, 163, 184, 0.08);
+      font-size: 12px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 1180px) {
+      .main {
+        grid-template-columns: minmax(280px, 360px) 1fr;
+      }
+
+      .workflow-panel {
+        grid-column: 1 / -1;
+        min-height: auto;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      .main {
+        grid-template-columns: 1fr;
+      }
+
+      .left-panel,
+      .preview-panel {
+        min-height: auto;
+      }
+
+      .settings-grid,
+      .stat-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .search-input {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-row">
+          <div class="mark">I</div>
+          <h1>工作流01-icon处理</h1>
+          <span class="mode-pill"><span class="mode-dot"></span>本地 HTML 原型 / 浏览器端处理</span>
+        </div>
+        <p class="subtitle">批量 PNG 照片 → AI 提取透明线稿 Icon → Potrace 转 SVG → 预览审核 → 批量导出</p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="headerUploadBtn" type="button">上传 PNG</button>
+        <button class="btn btn-primary" id="startBatchBtn" type="button">开始批量处理</button>
+        <button class="btn" id="downloadZipBtn" type="button">下载全部 ZIP</button>
+        <button class="btn btn-danger" id="clearProjectBtn" type="button">清空项目</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <aside class="panel left-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">上传与设置</h2>
+          <span class="panel-note" id="uploadCountText">未上传</span>
+        </div>
+        <div class="panel-body">
+          <input class="sr-only" id="fileInput" type="file" accept="image/png" multiple>
+          <section class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="上传 PNG 图片">
+            <div class="upload-icon">↑</div>
+            <strong>点击或拖拽 PNG 到这里</strong>
+            <span>支持一次选择多张 PNG，适合 100+ 素材批量处理</span>
+          </section>
+
+          <section class="section">
+            <div class="section-title">项目统计</div>
+            <div class="stat-grid">
+              <div class="stat"><div class="stat-label">总图片数</div><div class="stat-value" id="statTotal">0</div></div>
+              <div class="stat"><div class="stat-label">待处理数量</div><div class="stat-value" id="statPending">0</div></div>
+              <div class="stat"><div class="stat-label">处理中数量</div><div class="stat-value" id="statProcessing">0</div></div>
+              <div class="stat"><div class="stat-label">已完成数量</div><div class="stat-value" id="statDone">0</div></div>
+              <div class="stat"><div class="stat-label">失败数量</div><div class="stat-value" id="statFailed">0</div></div>
+              <button class="btn" id="rerunFailedBtn" type="button">只重跑失败项</button>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title">Icon 输出设置</div>
+            <div class="settings-grid">
+              <div class="field">
+                <label for="outputSize">输出尺寸</label>
+                <select class="control" id="outputSize">
+                  <option value="64">64</option>
+                  <option value="128">128</option>
+                  <option value="256">256</option>
+                  <option value="512" selected>512</option>
+                  <option value="1024">1024</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="backgroundType">背景类型</label>
+                <div class="bg-row">
+                  <select class="control" id="backgroundType">
+                    <option value="transparent" selected>透明背景</option>
+                    <option value="white">白色背景</option>
+                    <option value="custom">自定义背景色</option>
+                  </select>
+                  <input class="control" id="backgroundColor" type="color" value="#ffffff" title="自定义背景色">
+                </div>
+              </div>
+              <div class="field">
+                <label for="safeMargin">主体安全边距</label>
+                <select class="control" id="safeMargin">
+                  <option value="small">小</option>
+                  <option value="medium" selected>中</option>
+                  <option value="large">大</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cornerStyle">圆角风格</label>
+                <select class="control" id="cornerStyle">
+                  <option value="none" selected>无圆角</option>
+                  <option value="soft">轻微圆角</option>
+                  <option value="strong">明显圆角</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="shadowStyle">阴影风格</label>
+                <select class="control" id="shadowStyle">
+                  <option value="none" selected>无阴影</option>
+                  <option value="light">轻微阴影</option>
+                  <option value="soft">柔和投影</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="styleTemplate">风格模板</label>
+                <select class="control" id="styleTemplate">
+                  <option value="modern-flat" selected>现代扁平 icon</option>
+                  <option value="medical-line">线性医疗 icon</option>
+                  <option value="blue-tech">蓝白科技 icon</option>
+                  <option value="soft-app">轻拟物 app icon</option>
+                  <option value="minimal-mono">极简单色 icon</option>
+                  <option value="commerce">电商详情页功能 icon</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title">矢量化输出</div>
+            <div class="settings-grid">
+              <div class="field">
+                <label for="vectorizeMode">SVG 输出</label>
+                <select class="control" id="vectorizeMode">
+                  <option value="browser-potrace" selected>浏览器 Potrace 转 SVG</option>
+                  <option value="potrace">后端 Potrace 转 SVG</option>
+                  <option value="off">只输出 PNG</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vectorizeEndpoint">Potrace 接口</label>
+                <input class="control" id="vectorizeEndpoint" type="url" value="http://127.0.0.1:8789/vectorize-png">
+              </div>
+              <div class="field">
+                <label for="vectorThreshold">识别阈值</label>
+                <select class="control" id="vectorThreshold">
+                  <option value="150">细线保守</option>
+                  <option value="180" selected>标准线稿</option>
+                  <option value="210">粗线强化</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vectorStrokeWeight">SVG 线条粗细</label>
+                <div class="control slider-row">
+                  <input id="vectorStrokeWeight" type="range" min="0" max="4" step="1" value="0" aria-label="SVG 线条粗细">
+                  <span class="slider-value" id="vectorStrokeWeightValue">标准</span>
+                </div>
+              </div>
+            </div>
+            <div class="hint">
+              GitHub Pages 默认使用浏览器内 Potrace 转 SVG；如果改用后端 Potrace，可填写接口地址或用 ?apiBase=https://你的后端域名 指向后端。
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title">AI 接入设置</div>
+            <div class="field">
+              <label for="processingMode">处理模式</label>
+              <select class="control" id="processingMode">
+                <option value="qwen" selected>千问图像编辑 API</option>
+                <option value="local">本地 Canvas 线稿预览</option>
+              </select>
+            </div>
+            <div class="settings-grid">
+              <div class="field">
+                <label for="openaiEndpoint">接口地址</label>
+                <input class="control" id="openaiEndpoint" type="url" value="http://127.0.0.1:8789/qwen-image-edit">
+              </div>
+              <div class="field">
+                <label for="openaiApiKey">DashScope API Key</label>
+                <input class="control" id="openaiApiKey" type="password" placeholder="sk-... 用户自行填写，仅用于本次页面请求">
+              </div>
+              <div class="field">
+                <label for="openaiModel">图像模型</label>
+                <select class="control" id="openaiModel">
+                  <option value="qwen-image-2.0-pro-2026-04-22" selected>qwen-image-2.0-pro-2026-04-22（已开启免费额度，100张）</option>
+                  <option value="qwen-image-2.0">qwen-image-2.0（账号当前未开放免费额度）</option>
+                  <option value="qwen-image-2.0-pro">qwen-image-2.0-pro（账号当前未开放免费额度）</option>
+                  <option value="qwen-image-edit-plus">qwen-image-edit-plus（编辑增强）</option>
+                  <option value="qwen-image-edit">qwen-image-edit（旧版兜底）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="openaiQuality">生成质量</label>
+                <select class="control" id="openaiQuality">
+                  <option value="medium" selected>medium</option>
+                  <option value="high">high</option>
+                  <option value="low">low</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lineColor">线稿颜色</label>
+                <input class="control" id="lineColor" type="color" value="#111827" title="线稿颜色">
+              </div>
+            </div>
+            <div class="hint">
+              已按你的百炼免费额度配置：默认 qwen-image-2.0-pro-2026-04-22，当前免费额度 100 张，过期时间 2026/07/23。用户自行填写 DashScope API Key，前端不持久保存，后端只转发本次请求。
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title">AI 提示词</div>
+            <textarea id="promptText">将输入照片转换为透明背景线稿 icon。严格以原图主体为参考，保持物体轮廓、比例、姿态和主体结构不变，不重新设计、不改变形状。只提取清晰外轮廓和必要内部结构线，线条粗细一致，黑色或深灰色，主体居中，正方形画布。不要填色、阴影、渐变、背景、文字、水印、logo 或额外物体。输出干净的 PNG 图标。</textarea>
+          </section>
+        </div>
+      </aside>
+
+      <section class="panel workflow-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">固定工作流节点</h2>
+          <span class="tag" id="workflowStateTag">未开始</span>
+        </div>
+        <div class="panel-body">
+          <div class="progress-wrap">
+            <div class="progress-meta">
+              <span id="progressText">总进度 0 / 0</span>
+              <span id="progressPercent">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+          </div>
+          <div class="prototype-card">
+            当前为 AI 线稿模式：主流程会把照片发送到图像编辑 API，生成透明背景、统一线宽、严格保留原物体外形的 icon。若切换成本地模式，仅用于粗略预览。
+          </div>
+          <div class="workflow-list" id="workflowList"></div>
+        </div>
+      </section>
+
+      <section class="panel preview-panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">预览审核</h2>
+            <span class="panel-note">原图与结果图并排对比</span>
+          </div>
+          <div class="toolbar-small">
+            <input class="search-input" id="searchInput" type="search" placeholder="搜索文件名">
+            <span class="tag" id="visibleCount">0 张</span>
+          </div>
+        </div>
+        <div class="preview-body" id="previewBody">
+          <div class="empty-state" id="emptyState">
+            <div>
+              <strong>等待上传 PNG 图片</strong><br>
+              上传后会自动生成审核卡片，可批量处理、标记、下载。
+            </div>
+          </div>
+          <div class="card-grid" id="cardGrid"></div>
+        </div>
+      </section>
+    </main>
+
+    <section class="bottom-log">
+      <div class="log-head">
+        <span>处理日志</span>
+        <button class="icon-btn" id="clearLogBtn" type="button" title="清空日志">清空</button>
+      </div>
+      <div class="log" id="logBox"></div>
+    </section>
+  </div>
+
+  <script>
+    "use strict";
+
+    /* =========================
+       配置区
+    ========================= */
+    const workflowNodes = [
+      { id: "input", title: "图片输入", desc: "读取批量 PNG 文件，建立处理队列。" },
+      { id: "preprocess", title: "自动预处理", desc: "解析图像尺寸，统一进入正方形画布。" },
+      { id: "ai-style", title: "AI 提取透明线稿", desc: "调用图像编辑 API，从照片中提取统一线宽的透明线稿 icon。" },
+      { id: "normalize", title: "统一尺寸与透明输出", desc: "保持透明背景，统一导出尺寸与线稿颜色。" },
+      { id: "vectorize", title: "Potrace 矢量化", desc: "把处理后的透明线稿 PNG 转换为可缩放 SVG。" },
+      { id: "quality", title: "质量检查", desc: "捕获异常，确认输出 PNG 可下载。" },
+      { id: "export", title: "批量导出", desc: "生成 PNG、SVG 与 ZIP 文件清单。" }
+    ];
+
+    const statusText = {
+      pending: "待处理",
+      processing: "处理中",
+      done: "已完成",
+      failed: "失败"
+    };
+
+    const nodeStatusText = {
+      idle: "未开始",
+      waiting: "等待中",
+      processing: "处理中",
+      done: "已完成"
+    };
+
+    const marginMap = {
+      small: 0.10,
+      medium: 0.18,
+      large: 0.26
+    };
+
+    const radiusMap = {
+      none: 0,
+      soft: 0.10,
+      strong: 0.22
+    };
+
+    const shadowMap = {
+      none: { blur: 0, offset: 0, alpha: 0 },
+      light: { blur: 12, offset: 4, alpha: 0.22 },
+      soft: { blur: 26, offset: 8, alpha: 0.30 }
+    };
+
+    /* =========================
+       状态区
+    ========================= */
+    const state = {
+      items: [],
+      logs: [],
+      isProcessing: false,
+      activeItemId: null,
+      workflowStatus: Object.fromEntries(workflowNodes.map((node) => [node.id, "idle"])),
+      currentBatchTotal: 0,
+      currentBatchDone: 0
+    };
+
+    /* =========================
+       DOM 获取
+    ========================= */
+    const dom = {
+      fileInput: document.getElementById("fileInput"),
+      headerUploadBtn: document.getElementById("headerUploadBtn"),
+      startBatchBtn: document.getElementById("startBatchBtn"),
+      downloadZipBtn: document.getElementById("downloadZipBtn"),
+      clearProjectBtn: document.getElementById("clearProjectBtn"),
+      rerunFailedBtn: document.getElementById("rerunFailedBtn"),
+      dropzone: document.getElementById("dropzone"),
+      uploadCountText: document.getElementById("uploadCountText"),
+      statTotal: document.getElementById("statTotal"),
+      statPending: document.getElementById("statPending"),
+      statProcessing: document.getElementById("statProcessing"),
+      statDone: document.getElementById("statDone"),
+      statFailed: document.getElementById("statFailed"),
+      outputSize: document.getElementById("outputSize"),
+      backgroundType: document.getElementById("backgroundType"),
+      backgroundColor: document.getElementById("backgroundColor"),
+      safeMargin: document.getElementById("safeMargin"),
+      cornerStyle: document.getElementById("cornerStyle"),
+      shadowStyle: document.getElementById("shadowStyle"),
+      styleTemplate: document.getElementById("styleTemplate"),
+      vectorizeMode: document.getElementById("vectorizeMode"),
+      vectorizeEndpoint: document.getElementById("vectorizeEndpoint"),
+      vectorThreshold: document.getElementById("vectorThreshold"),
+      vectorStrokeWeight: document.getElementById("vectorStrokeWeight"),
+      vectorStrokeWeightValue: document.getElementById("vectorStrokeWeightValue"),
+      processingMode: document.getElementById("processingMode"),
+      openaiEndpoint: document.getElementById("openaiEndpoint"),
+      openaiApiKey: document.getElementById("openaiApiKey"),
+      openaiModel: document.getElementById("openaiModel"),
+      openaiQuality: document.getElementById("openaiQuality"),
+      lineColor: document.getElementById("lineColor"),
+      promptText: document.getElementById("promptText"),
+      workflowList: document.getElementById("workflowList"),
+      workflowStateTag: document.getElementById("workflowStateTag"),
+      progressText: document.getElementById("progressText"),
+      progressPercent: document.getElementById("progressPercent"),
+      progressBar: document.getElementById("progressBar"),
+      searchInput: document.getElementById("searchInput"),
+      visibleCount: document.getElementById("visibleCount"),
+      emptyState: document.getElementById("emptyState"),
+      cardGrid: document.getElementById("cardGrid"),
+      logBox: document.getElementById("logBox"),
+      clearLogBtn: document.getElementById("clearLogBtn")
+    };
+
+    /* =========================
+       初始化逻辑
+    ========================= */
+    applyRuntimeDefaults();
+    renderWorkflow();
+    renderAll();
+    bindEvents();
+    updateVectorStrokeWeightLabel();
+    addLog("系统就绪，等待上传 PNG。");
+
+    function bindEvents() {
+      dom.headerUploadBtn.addEventListener("click", () => dom.fileInput.click());
+      dom.dropzone.addEventListener("click", () => dom.fileInput.click());
+      dom.dropzone.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") dom.fileInput.click();
+      });
+      dom.fileInput.addEventListener("change", (event) => {
+        handleFiles(event.target.files);
+        dom.fileInput.value = "";
+      });
+
+      ["dragenter", "dragover"].forEach((name) => {
+        dom.dropzone.addEventListener(name, (event) => {
+          event.preventDefault();
+          dom.dropzone.classList.add("is-dragging");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((name) => {
+        dom.dropzone.addEventListener(name, (event) => {
+          event.preventDefault();
+          dom.dropzone.classList.remove("is-dragging");
+        });
+      });
+
+      dom.dropzone.addEventListener("drop", (event) => handleFiles(event.dataTransfer.files));
+      dom.startBatchBtn.addEventListener("click", () => runBatch("pending"));
+      dom.rerunFailedBtn.addEventListener("click", () => runBatch("failed"));
+      dom.downloadZipBtn.addEventListener("click", downloadAllAsZip);
+      dom.clearProjectBtn.addEventListener("click", clearProject);
+      dom.clearLogBtn.addEventListener("click", clearLogs);
+      dom.searchInput.addEventListener("input", renderCards);
+
+      [
+        dom.outputSize,
+        dom.backgroundType,
+        dom.backgroundColor,
+        dom.safeMargin,
+        dom.cornerStyle,
+        dom.shadowStyle,
+        dom.styleTemplate,
+        dom.vectorizeMode,
+        dom.vectorizeEndpoint,
+        dom.vectorThreshold,
+        dom.vectorStrokeWeight,
+        dom.processingMode,
+        dom.openaiEndpoint,
+        dom.openaiModel,
+        dom.openaiQuality,
+        dom.lineColor
+      ].forEach((control) => control.addEventListener("change", () => {
+        addLog("输出设置已更新。");
+      }));
+
+      dom.vectorStrokeWeight.addEventListener("input", updateVectorStrokeWeightLabel);
+
+      dom.cardGrid.addEventListener("click", handleCardAction);
+    }
+
+    function applyRuntimeDefaults() {
+      const params = new URLSearchParams(window.location.search);
+      const apiBaseFromUrl = params.get("apiBase");
+      if (apiBaseFromUrl) localStorage.setItem("workflow01ApiBase", apiBaseFromUrl);
+
+      dom.openaiEndpoint.value = defaultQwenEndpoint();
+      dom.vectorizeEndpoint.value = defaultVectorEndpoint();
+    }
+
+    function defaultQwenEndpoint() {
+      const apiBase = getConfiguredApiBase();
+      if (apiBase) return `${apiBase}/qwen-image-edit`;
+      if (isLocalRuntime()) return "http://127.0.0.1:8789/qwen-image-edit";
+      if (isGitHubPagesRuntime()) return "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation";
+      return `${window.location.origin}/api/qwen-image-edit`;
+    }
+
+    function defaultVectorEndpoint() {
+      const apiBase = getConfiguredApiBase();
+      if (apiBase) return `${apiBase}/vectorize-png`;
+      if (isLocalRuntime()) return "http://127.0.0.1:8789/vectorize-png";
+      return `${window.location.origin}/api/vectorize-png`;
+    }
+
+    function getConfiguredApiBase() {
+      const raw = localStorage.getItem("workflow01ApiBase") || "";
+      return raw.trim().replace(/\/+$/, "");
+    }
+
+    function isLocalRuntime() {
+      return ["", "localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+    }
+
+    function isGitHubPagesRuntime() {
+      return window.location.hostname.endsWith(".github.io");
+    }
+
+    /* =========================
+       上传逻辑
+    ========================= */
+    function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      let accepted = 0;
+      files.forEach((file) => {
+        const isPng = file.type === "image/png" || file.name.toLowerCase().endsWith(".png");
+        if (!isPng) {
+          addLog(`${file.name} 已跳过：只接受 PNG。`);
+          return;
+        }
+
+        const item = {
+          id: crypto.randomUUID ? crypto.randomUUID() : `item-${Date.now()}-${Math.random()}`,
+          file,
+          originalName: file.name,
+          previewUrl: URL.createObjectURL(file),
+          resultUrl: "",
+          resultBlob: null,
+          svgUrl: "",
+          svgBlob: null,
+          svgName: "",
+          status: "pending",
+          approved: false,
+          outputName: "",
+          outputSize: null,
+          processedAt: "",
+          error: ""
+        };
+
+        state.items.push(item);
+        accepted += 1;
+        addLog(`已上传 ${file.name}`);
+      });
+
+      if (accepted) {
+        setWorkflowInitialAfterUpload();
+        addLog(`本次新增 ${accepted} 张 PNG。`);
+      }
+
+      renderAll();
+    }
+
+    /* =========================
+       图片处理逻辑
+    ========================= */
+    async function runBatch(mode) {
+      if (state.isProcessing) return;
+
+      const targets = state.items.filter((item) => {
+        if (mode === "failed") return item.status === "failed";
+        return item.status === "pending" || item.status === "failed";
+      });
+
+      if (!targets.length) {
+        addLog(mode === "failed" ? "没有失败项需要重跑。" : "没有待处理图片。");
+        return;
+      }
+
+      await runItems(targets, `开始批量处理，共 ${targets.length} 张。`);
+    }
+
+    async function runItems(targets, startMessage) {
+      if (state.isProcessing || !targets.length) return;
+
+      state.isProcessing = true;
+      state.currentBatchTotal = targets.length;
+      state.currentBatchDone = 0;
+      state.workflowStatus = Object.fromEntries(workflowNodes.map((node) => [node.id, "waiting"]));
+      updateControls();
+      updateProgress();
+      renderWorkflow();
+      addLog(startMessage);
+
+      for (const item of targets) {
+        state.activeItemId = item.id;
+        item.status = "processing";
+        item.error = "";
+        item.resultBlob = null;
+        item.svgBlob = null;
+        item.svgName = "";
+        revokeResultUrl(item);
+        renderAll();
+        await nextFrame();
+
+        try {
+          addLog(`开始处理 ${item.originalName}`);
+          await runWorkflowForItem(item);
+          item.status = "done";
+          item.approved = true;
+          item.processedAt = new Date().toISOString();
+          addLog(`${item.originalName} 处理完成`);
+        } catch (error) {
+          item.status = "failed";
+          item.approved = false;
+          item.error = error && error.message ? error.message : String(error);
+          addLog(`${item.originalName} 处理失败：${item.error}`);
+        }
+
+        state.currentBatchDone += 1;
+        updateProgress();
+        renderAll();
+        await sleep(90);
+      }
+
+      state.activeItemId = null;
+      state.isProcessing = false;
+      state.workflowStatus = Object.fromEntries(workflowNodes.map((node) => [node.id, "done"]));
+      updateControls();
+      renderAll();
+      renderWorkflow();
+      addLog("批量处理结束。");
+    }
+
+    async function runWorkflowForItem(item) {
+      state.workflowStatus = Object.fromEntries(workflowNodes.map((node) => [node.id, "waiting"]));
+      await markNode("input");
+      const image = await loadImageFromFile(item.file);
+
+      await markNode("preprocess");
+      const source = createSourceCanvas(image);
+
+      await markNode("ai-style");
+      const aiResult = dom.processingMode.value === "qwen"
+        ? await createQwenLineArtBlob(item.file)
+        : null;
+      const stylized = aiResult
+        ? await createCanvasFromBlob(aiResult)
+        : createLocalLineArtCanvas(source);
+
+      await markNode("normalize");
+      const output = await drawTransparentLineArtOutput(stylized);
+
+      await markNode("quality");
+      const blob = await canvasToBlob(output, "image/png");
+      if (!blob || blob.size === 0) throw new Error("输出 PNG 为空");
+
+      await markNode("vectorize");
+      const svgBlob = dom.vectorizeMode.value !== "off"
+        ? await vectorizePngWithPotrace(blob, item.originalName)
+        : null;
+
+      await markNode("export");
+      item.outputSize = Number(dom.outputSize.value);
+      item.outputName = makeUniqueOutputName(item.originalName, item.outputSize, item.id);
+      item.resultBlob = blob;
+      item.resultUrl = URL.createObjectURL(blob);
+      if (svgBlob) {
+        item.svgBlob = svgBlob;
+        item.svgName = makeUniqueSvgName(item.outputName, item.id);
+        item.svgUrl = URL.createObjectURL(svgBlob);
+      }
+      state.workflowStatus.export = "done";
+      renderWorkflow();
+    }
+
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve(image);
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("图片加载失败"));
+        };
+        image.src = url;
+      });
+    }
+
+    function createSourceCanvas(image) {
+      const size = Math.max(image.naturalWidth || image.width, image.naturalHeight || image.height, 1);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      canvas.width = size;
+      canvas.height = size;
+
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
+      const scale = Math.min(size / width, size / height);
+      const drawWidth = width * scale;
+      const drawHeight = height * scale;
+      const x = (size - drawWidth) / 2;
+      const y = (size - drawHeight) / 2;
+      ctx.clearRect(0, 0, size, size);
+      ctx.drawImage(image, x, y, drawWidth, drawHeight);
+      return canvas;
+    }
+
+    async function createQwenLineArtBlob(file) {
+      const apiKey = dom.openaiApiKey.value.trim();
+      const endpoint = getOpenAiEndpoint();
+      if (!apiKey) {
+        throw new Error("请先填写 DashScope API Key。Key 只用于本次页面请求，后端只负责转发。");
+      }
+
+      const lineColor = dom.lineColor.value || "#111827";
+      const prompt = buildQwenPrompt(lineColor);
+
+      const imageDataUrl = await fileToDataUrl(file);
+      const parameters = buildQwenParameters();
+      const body = {
+        model: dom.openaiModel.value,
+        input: {
+          messages: [
+            {
+              role: "user",
+              content: [
+                { image: imageDataUrl },
+                { text: prompt }
+              ]
+            }
+          ]
+        },
+        parameters
+      };
+
+      const { payload, requestId } = await sendQwenImageEdit(body, apiKey);
+
+      const firstImage = extractQwenImage(payload);
+      if (!firstImage) throw new Error(`千问未返回图片数据${requestId ? `，请求 ID：${requestId}` : ""}`);
+
+      if (firstImage.b64_json || firstImage.base64) {
+        return base64ToBlob(firstImage.b64_json || firstImage.base64, "image/png");
+      }
+
+      if (firstImage.url) {
+        const imageResponse = await fetch(firstImage.url);
+        if (!imageResponse.ok) throw new Error("千问图片 URL 下载失败");
+        return await imageResponse.blob();
+      }
+
+      throw new Error("千问返回格式中没有图片 URL 或 base64");
+    }
+
+    async function vectorizePngWithPotrace(pngBlob, originalName) {
+      const strokeWeight = Number(dom.vectorStrokeWeight.value || 0);
+      const inputCanvas = await preparePotraceInputCanvas(pngBlob, strokeWeight);
+
+      if (dom.vectorizeMode.value === "browser-potrace") {
+        const svg = await vectorizeWithBrowserPotrace(inputCanvas);
+        return new Blob([svg], { type: "image/svg+xml" });
+      }
+
+      const endpoint = dom.vectorizeEndpoint.value.trim();
+      if (!endpoint) throw new Error("请先填写 Potrace 接口地址。");
+
+      const dataUrl = inputCanvas.toDataURL("image/png");
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: dataUrl,
+          filename: originalName.replace(/\.[^.]+$/, ".svg"),
+          color: dom.lineColor.value || "#111827",
+          threshold: Number(dom.vectorThreshold.value || 180),
+          strokeWeight,
+          turdSize: 2,
+          optTolerance: 0.2
+        })
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = payload?.error?.message || payload?.message || `Potrace HTTP ${response.status}`;
+        throw new Error(`SVG 矢量化失败：${message}`);
+      }
+      if (!payload?.svg) throw new Error("SVG 矢量化失败：Potrace 未返回 SVG。");
+
+      return new Blob([payload.svg], { type: "image/svg+xml" });
+    }
+
+    async function vectorizeWithBrowserPotrace(inputCanvas) {
+      const moduleUrl = new URL("../assets/esm-potrace-wasm.js", window.location.href).href;
+      const module = await import(moduleUrl);
+      if (!window.__workflow01PotraceReady) {
+        window.__workflow01PotraceReady = module.init();
+      }
+      await window.__workflow01PotraceReady;
+
+      const svg = await module.potrace(inputCanvas, {
+        turdsize: 2,
+        turnpolicy: 4,
+        alphamax: 1,
+        opticurve: 1,
+        opttolerance: 0.2,
+        pathonly: false,
+        extractcolors: false,
+        posterizelevel: 2,
+        posterizationalgorithm: 0
+      });
+      return normalizeSvgMarkup(svg);
+    }
+
+    function normalizeSvgMarkup(svg) {
+      let output = String(svg || "");
+      if (!/preserveAspectRatio=/.test(output)) {
+        output = output.replace("<svg ", '<svg preserveAspectRatio="xMidYMid meet" ');
+      }
+      return output.replace(/<path(?![^>]*vector-effect=)/g, '<path vector-effect="non-scaling-stroke"');
+    }
+
+    async function preparePotraceInputCanvas(blob, strokeWeight) {
+      const image = await loadImageFromBlob(blob);
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
+      const source = document.createElement("canvas");
+      const sourceCtx = source.getContext("2d", { willReadFrequently: true });
+      source.width = width;
+      source.height = height;
+      sourceCtx.clearRect(0, 0, width, height);
+      sourceCtx.drawImage(image, 0, 0, width, height);
+
+      const centeredSource = centerCanvasContent(source);
+      const adjustedSource = strokeWeight > 0
+        ? thickenLineCanvas(centeredSource, strokeWeight)
+        : centeredSource;
+      return canvasForPotrace(adjustedSource);
+    }
+
+    function createLineMask(data, width, height) {
+      const mask = new Uint8Array(width * height);
+      for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+        const alpha = data[i + 3];
+        const luminance = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        mask[p] = alpha > 8 && luminance < 246 ? 1 : 0;
+      }
+      return mask;
+    }
+
+    function centerCanvasContent(source) {
+      const width = source.width;
+      const height = source.height;
+      const ctx = source.getContext("2d", { willReadFrequently: true });
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const mask = createLineMask(imageData.data, width, height);
+      const bounds = getMaskBounds(mask, width, height);
+      if (!bounds) return source;
+
+      const currentCenterX = (bounds.minX + bounds.maxX) / 2;
+      const currentCenterY = (bounds.minY + bounds.maxY) / 2;
+      const targetCenterX = (width - 1) / 2;
+      const targetCenterY = (height - 1) / 2;
+      const shiftX = Math.round(targetCenterX - currentCenterX);
+      const shiftY = Math.round(targetCenterY - currentCenterY);
+      if (!shiftX && !shiftY) return source;
+
+      const centered = document.createElement("canvas");
+      const centeredCtx = centered.getContext("2d");
+      centered.width = width;
+      centered.height = height;
+      centeredCtx.clearRect(0, 0, width, height);
+      centeredCtx.drawImage(source, shiftX, shiftY);
+      return centered;
+    }
+
+    function getMaskBounds(mask, width, height) {
+      let minX = width;
+      let minY = height;
+      let maxX = -1;
+      let maxY = -1;
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          if (!mask[y * width + x]) continue;
+          minX = Math.min(minX, x);
+          minY = Math.min(minY, y);
+          maxX = Math.max(maxX, x);
+          maxY = Math.max(maxY, y);
+        }
+      }
+      return maxX >= 0 ? { minX, minY, maxX, maxY } : null;
+    }
+
+    function thickenLineCanvas(source, strokeWeight) {
+      const width = source.width;
+      const height = source.height;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = width;
+      canvas.height = height;
+      ctx.clearRect(0, 0, width, height);
+
+      const radius = Math.max(0, Math.min(4, Number(strokeWeight) || 0));
+      for (let y = -radius; y <= radius; y += 1) {
+        for (let x = -radius; x <= radius; x += 1) {
+          if (Math.hypot(x, y) > radius + 0.2) continue;
+          ctx.drawImage(source, x, y);
+        }
+      }
+      ctx.drawImage(source, 0, 0);
+      return centerCanvasContent(canvas);
+    }
+
+    function canvasForPotrace(source) {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = source.width;
+      canvas.height = source.height;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(source, 0, 0);
+      return canvas;
+    }
+
+    function updateVectorStrokeWeightLabel() {
+      const value = Number(dom.vectorStrokeWeight.value || 0);
+      if (value === 0) dom.vectorStrokeWeightValue.textContent = "标准";
+      if (value > 0) dom.vectorStrokeWeightValue.textContent = `粗 ${value}`;
+    }
+
+    async function sendQwenImageEdit(body, apiKey) {
+      const endpoint = getOpenAiEndpoint();
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: apiKey ? `Bearer ${apiKey}` : "",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(body)
+        });
+        return await parseQwenImageResponse(response);
+      } catch (error) {
+        if (error && error.name === "TypeError") {
+          throw new Error("浏览器无法连接千问图像接口。常见原因：网络不可达、浏览器/CORS 拦截、DashScope 域名被拦截，或本地环境限制。建议把“接口地址”改为 http://localhost:8789/qwen-image-edit，并由本地代理转发到千问。");
+        }
+        throw error;
+      }
+    }
+
+    async function parseQwenImageResponse(response) {
+      const requestId = response.headers.get("x-request-id") || response.headers.get("x-acs-request-id") || "";
+      const payload = await response.json().catch(() => null);
+      if (response.ok) return { payload, requestId };
+
+      const message = payload && payload.error && payload.error.message ? payload.error.message : `HTTP ${response.status}`;
+      const code = payload && (payload.code || payload.error_code || payload.error && payload.error.code) || "";
+      throw new Error(buildQwenErrorMessage(message, code, requestId));
+    }
+
+    function buildQwenErrorMessage(message, code, requestId) {
+      const raw = `${message} ${code}`.toLowerCase();
+      let hint = "";
+      if (/invalid|apikey|api-key|unauthorized|401|forbidden|403/.test(raw)) {
+        hint = "提示：DashScope API Key 无效、没有权限，或没有开通百炼/通义万相服务。";
+      } else if (/quota|billing|insufficient/.test(raw)) {
+        hint = "提示：账号额度、账单或项目限额不足。";
+      } else if (/model|does not exist|access/.test(raw)) {
+        hint = "提示：当前账号可能没有所选模型权限。可在百炼免费额度列表中确认 qwen-image-2.0、qwen-image-2.0-pro 或 qwen-image-edit 是否可用。";
+      } else if (/content|safety|moderation/.test(raw)) {
+        hint = "提示：图片或提示词可能触发内容安全拦截。";
+      }
+      const suffix = [
+        hint,
+        requestId ? `请求 ID：${requestId}` : ""
+      ].filter(Boolean).join(" ");
+      return `千问图像编辑失败：${message}${suffix ? `。${suffix}` : ""}`;
+    }
+
+    function getOpenAiEndpoint() {
+      return dom.openaiEndpoint.value.trim() || "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation";
+    }
+
+    function buildQwenPrompt(lineColor) {
+      const base = dom.promptText.value.trim();
+      const extra = `线稿颜色必须接近 ${lineColor}。除线条外其余区域保持透明或纯白，后处理会转透明。必须保持原物体形状。`;
+      return trimForQwenPrompt(`${base}\n${extra}`, 780);
+    }
+
+    function buildQwenParameters() {
+      const model = dom.openaiModel.value;
+      const parameters = {
+        n: 1,
+        negative_prompt: "文字，水印，logo，彩色填充，复杂背景，阴影，渐变，额外物体，改变形状，重新设计，粗细不一的线条，低清晰度",
+        watermark: false
+      };
+
+      if (model !== "qwen-image-edit") {
+        parameters.prompt_extend = false;
+        parameters.size = "1024*1024";
+      }
+
+      return parameters;
+    }
+
+    function trimForQwenPrompt(text, maxLength) {
+      return String(text).replace(/\s+/g, " ").trim().slice(0, maxLength);
+    }
+
+    function isDashScopeHostedEndpoint(endpoint) {
+      try {
+        const hostname = new URL(endpoint).hostname;
+        return hostname.endsWith("aliyuncs.com") || hostname.endsWith("alibabacloud.com");
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function extractQwenImage(payload) {
+      const content = payload && payload.output && payload.output.choices && payload.output.choices[0] && payload.output.choices[0].message && payload.output.choices[0].message.content;
+      if (Array.isArray(content)) {
+        const imageItem = content.find((item) => item && (item.image || item.url || item.b64_json || item.base64));
+        if (imageItem) {
+          return {
+            url: imageItem.image || imageItem.url || "",
+            b64_json: imageItem.b64_json || imageItem.base64 || ""
+          };
+        }
+      }
+
+      const direct = payload && payload.output && payload.output.results && payload.output.results[0];
+      if (direct) {
+        return {
+          url: direct.url || direct.image || "",
+          b64_json: direct.b64_json || direct.base64 || ""
+        };
+      }
+
+      const openaiLike = payload && payload.data && payload.data[0];
+      if (openaiLike) return openaiLike;
+      return null;
+    }
+
+    async function createCanvasFromBlob(blob) {
+      const image = await loadImageFromBlob(blob);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = image.naturalWidth || image.width;
+      canvas.height = image.naturalHeight || image.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    }
+
+    function loadImageFromBlob(blob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const image = new Image();
+        image.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve(image);
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("AI 返回图片加载失败"));
+        };
+        image.src = url;
+      });
+    }
+
+    function createLocalLineArtCanvas(source) {
+      const width = source.width;
+      const height = source.height;
+      const srcCtx = source.getContext("2d", { willReadFrequently: true });
+      const src = srcCtx.getImageData(0, 0, width, height);
+      const lineMask = new Uint8ClampedArray(width * height);
+      const data = src.data;
+      const alphaThreshold = 32;
+      const contrastThreshold = 34;
+
+      for (let y = 1; y < height - 1; y += 1) {
+        for (let x = 1; x < width - 1; x += 1) {
+          const index = y * width + x;
+          const offset = index * 4;
+          const alpha = data[offset + 3];
+          if (alpha < alphaThreshold) continue;
+
+          const current = luminanceAt(data, offset);
+          const right = luminanceAt(data, offset + 4);
+          const down = luminanceAt(data, offset + width * 4);
+          const leftAlpha = data[offset - 1];
+          const rightAlpha = data[offset + 7];
+          const upAlpha = data[offset - width * 4 + 3];
+          const downAlpha = data[offset + width * 4 + 3];
+          const alphaEdge = leftAlpha < alphaThreshold || rightAlpha < alphaThreshold || upAlpha < alphaThreshold || downAlpha < alphaThreshold;
+          const detailEdge = Math.abs(current - right) + Math.abs(current - down) > contrastThreshold;
+          if (alphaEdge || detailEdge) lineMask[index] = 255;
+        }
+      }
+
+      const strokeWidth = Math.max(2, Math.round(Math.min(width, height) / 150));
+      const output = document.createElement("canvas");
+      const outCtx = output.getContext("2d");
+      output.width = width;
+      output.height = height;
+      const out = outCtx.createImageData(width, height);
+      const lineRgb = hexToRgb(dom.lineColor.value || "#111827");
+
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          let alpha = 0;
+          for (let dy = -strokeWidth; dy <= strokeWidth && !alpha; dy += 1) {
+            for (let dx = -strokeWidth; dx <= strokeWidth; dx += 1) {
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+              if (dx * dx + dy * dy <= strokeWidth * strokeWidth && lineMask[ny * width + nx]) {
+                alpha = 255;
+                break;
+              }
+            }
+          }
+          if (!alpha) continue;
+          const offset = (y * width + x) * 4;
+          out.data[offset] = lineRgb.r;
+          out.data[offset + 1] = lineRgb.g;
+          out.data[offset + 2] = lineRgb.b;
+          out.data[offset + 3] = alpha;
+        }
+      }
+
+      outCtx.putImageData(out, 0, 0);
+      return output;
+    }
+
+    async function drawTransparentLineArtOutput(source) {
+      const size = Number(dom.outputSize.value);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      canvas.width = size;
+      canvas.height = size;
+      ctx.clearRect(0, 0, size, size);
+
+      const padding = size * (marginMap[dom.safeMargin.value] || marginMap.medium);
+      const drawSize = Math.max(1, size - padding * 2);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(source, padding, padding, drawSize, drawSize);
+      normalizeLineColor(ctx, size, size, dom.lineColor.value || "#111827");
+      return canvas;
+    }
+
+    function createStylizedCanvas(source) {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = source.width;
+      canvas.height = source.height;
+
+      const template = dom.styleTemplate.value;
+      const filters = {
+        "modern-flat": "saturate(1.12) contrast(1.08)",
+        "medical-line": "saturate(0.78) contrast(1.18) brightness(1.05)",
+        "blue-tech": "saturate(1.22) contrast(1.12) hue-rotate(186deg)",
+        "soft-app": "saturate(1.08) contrast(1.03) brightness(1.06)",
+        "minimal-mono": "grayscale(1) contrast(1.34) brightness(1.08)",
+        "commerce": "saturate(1.18) contrast(1.10) brightness(1.04)"
+      };
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.filter = filters[template] || filters["modern-flat"];
+      ctx.drawImage(source, 0, 0);
+      ctx.filter = "none";
+
+      if (template === "medical-line" || template === "minimal-mono") {
+        tintTransparentPixels(ctx, canvas.width, canvas.height, template === "medical-line" ? [49, 151, 149] : [235, 241, 247]);
+      }
+
+      return canvas;
+    }
+
+    function drawIconOutput(stylized) {
+      const size = Number(dom.outputSize.value);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = size;
+      canvas.height = size;
+
+      const radius = size * (radiusMap[dom.cornerStyle.value] || 0);
+      if (radius > 0) {
+        roundedRect(ctx, 0, 0, size, size, radius);
+        ctx.clip();
+      }
+
+      drawBackground(ctx, size);
+
+      const padding = size * (marginMap[dom.safeMargin.value] || marginMap.medium);
+      const drawSize = Math.max(1, size - padding * 2);
+      const shadow = shadowMap[dom.shadowStyle.value] || shadowMap.none;
+
+      if (shadow.blur > 0) {
+        ctx.save();
+        ctx.shadowColor = `rgba(0, 0, 0, ${shadow.alpha})`;
+        ctx.shadowBlur = shadow.blur;
+        ctx.shadowOffsetY = shadow.offset;
+        ctx.drawImage(stylized, padding, padding, drawSize, drawSize);
+        ctx.restore();
+      }
+
+      ctx.drawImage(stylized, padding, padding, drawSize, drawSize);
+      drawTemplateOverlay(ctx, size);
+      drawSubtleStroke(ctx, size, radius);
+      return canvas;
+    }
+
+    function drawBackground(ctx, size) {
+      const type = dom.backgroundType.value;
+      if (type === "transparent") {
+        ctx.clearRect(0, 0, size, size);
+        return;
+      }
+
+      if (type === "white") {
+        ctx.fillStyle = "#ffffff";
+      } else {
+        ctx.fillStyle = dom.backgroundColor.value || "#ffffff";
+      }
+      ctx.fillRect(0, 0, size, size);
+    }
+
+    function drawTemplateOverlay(ctx, size) {
+      const template = dom.styleTemplate.value;
+      ctx.save();
+
+      if (template === "blue-tech") {
+        const gradient = ctx.createLinearGradient(0, 0, size, size);
+        gradient.addColorStop(0, "rgba(34, 211, 238, 0.14)");
+        gradient.addColorStop(1, "rgba(96, 165, 250, 0.04)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, size, size);
+      }
+
+      if (template === "soft-app") {
+        const gradient = ctx.createRadialGradient(size * 0.35, size * 0.25, size * 0.08, size * 0.5, size * 0.5, size * 0.72);
+        gradient.addColorStop(0, "rgba(255, 255, 255, 0.20)");
+        gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, size, size);
+      }
+
+      if (template === "commerce") {
+        ctx.strokeStyle = "rgba(251, 146, 60, 0.18)";
+        ctx.lineWidth = Math.max(1, size * 0.018);
+        ctx.strokeRect(size * 0.055, size * 0.055, size * 0.89, size * 0.89);
+      }
+
+      ctx.restore();
+    }
+
+    function drawSubtleStroke(ctx, size, radius) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+      ctx.lineWidth = Math.max(1, size * 0.006);
+      const inset = ctx.lineWidth / 2;
+      if (radius > 0) {
+        roundedRect(ctx, inset, inset, size - inset * 2, size - inset * 2, Math.max(0, radius - inset));
+      } else {
+        ctx.rect(inset, inset, size - inset * 2, size - inset * 2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function tintTransparentPixels(ctx, width, height, rgb) {
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const data = imageData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const alpha = data[i + 3];
+        if (alpha > 10) {
+          const luminance = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+          const mix = luminance / 255;
+          data[i] = rgb[0] * (1 - mix * 0.35) + data[i] * mix * 0.35;
+          data[i + 1] = rgb[1] * (1 - mix * 0.35) + data[i + 1] * mix * 0.35;
+          data[i + 2] = rgb[2] * (1 - mix * 0.35) + data[i + 2] * mix * 0.35;
+        }
+      }
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    function normalizeLineColor(ctx, width, height, hexColor) {
+      const rgb = hexToRgb(hexColor);
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const data = imageData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const alpha = data[i + 3];
+        const isNearWhite = data[i] > 238 && data[i + 1] > 238 && data[i + 2] > 238;
+        const isVeryLight = data[i] > 224 && data[i + 1] > 224 && data[i + 2] > 224 && Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) < 18;
+        if (alpha < 8 || isNearWhite || isVeryLight) {
+          data[i] = 0;
+          data[i + 1] = 0;
+          data[i + 2] = 0;
+          data[i + 3] = 0;
+          continue;
+        }
+        data[i] = rgb.r;
+        data[i + 1] = rgb.g;
+        data[i + 2] = rgb.b;
+      }
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("图片读取失败"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function luminanceAt(data, offset) {
+      return data[offset] * 0.299 + data[offset + 1] * 0.587 + data[offset + 2] * 0.114;
+    }
+
+    function hexToRgb(hexColor) {
+      const clean = String(hexColor || "#111827").replace("#", "");
+      const value = clean.length === 3
+        ? clean.split("").map((char) => char + char).join("")
+        : clean.padEnd(6, "0").slice(0, 6);
+      const number = Number.parseInt(value, 16);
+      return {
+        r: (number >> 16) & 255,
+        g: (number >> 8) & 255,
+        b: number & 255
+      };
+    }
+
+    function base64ToBlob(base64, mimeType) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mimeType });
+    }
+
+    function canvasToBlob(canvas, type) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("Canvas 导出失败"));
+        }, type);
+      });
+    }
+
+    /* =========================
+       工作流逻辑
+    ========================= */
+    async function markNode(nodeId) {
+      const index = workflowNodes.findIndex((node) => node.id === nodeId);
+      workflowNodes.forEach((node, nodeIndex) => {
+        if (nodeIndex < index) state.workflowStatus[node.id] = "done";
+        if (nodeIndex === index) state.workflowStatus[node.id] = "processing";
+        if (nodeIndex > index) state.workflowStatus[node.id] = "waiting";
+      });
+      dom.workflowStateTag.textContent = workflowNodes[index].title;
+      renderWorkflow();
+      await sleep(45);
+    }
+
+    function setWorkflowInitialAfterUpload() {
+      state.workflowStatus = Object.fromEntries(workflowNodes.map((node, index) => [node.id, index === 0 ? "waiting" : "idle"]));
+    }
+
+    function renderWorkflow() {
+      dom.workflowList.innerHTML = workflowNodes.map((node, index) => {
+        const current = state.workflowStatus[node.id] || "idle";
+        const className = current === "done" ? "is-done" : current === "processing" ? "is-processing" : current === "waiting" ? "is-waiting" : "";
+        const connector = index < workflowNodes.length - 1 ? '<div class="connector">↓</div>' : "";
+        return `
+          <article class="node ${className}">
+            <div class="node-inner">
+              <div class="node-top">
+                <div class="node-title">${escapeHtml(node.title)}</div>
+                <span class="status-pill ${nodeStatusClass(current)}">${nodeStatusText[current]}</span>
+              </div>
+              <div class="node-desc">${escapeHtml(node.desc)}</div>
+            </div>
+          </article>
+          ${connector}
+        `;
+      }).join("");
+      if (!state.isProcessing && state.items.length === 0) dom.workflowStateTag.textContent = "未开始";
+      if (!state.isProcessing && state.items.length > 0 && state.items.some((item) => item.status === "pending")) dom.workflowStateTag.textContent = "等待处理";
+    }
+
+    /* =========================
+       渲染逻辑
+    ========================= */
+    function renderAll() {
+      renderStats();
+      renderCards();
+      updateControls();
+      updateProgress();
+      renderWorkflow();
+    }
+
+    function renderStats() {
+      const stats = getStats();
+      dom.statTotal.textContent = stats.total;
+      dom.statPending.textContent = stats.pending;
+      dom.statProcessing.textContent = stats.processing;
+      dom.statDone.textContent = stats.done;
+      dom.statFailed.textContent = stats.failed;
+      dom.uploadCountText.textContent = stats.total ? `已上传 ${stats.total} 张` : "未上传";
+    }
+
+    function renderCards() {
+      const keyword = dom.searchInput.value.trim().toLowerCase();
+      const visibleItems = state.items.filter((item) => item.originalName.toLowerCase().includes(keyword));
+      dom.emptyState.style.display = state.items.length ? "none" : "grid";
+      dom.cardGrid.style.display = state.items.length ? "grid" : "none";
+      dom.visibleCount.textContent = `${visibleItems.length} 张`;
+
+      dom.cardGrid.innerHTML = visibleItems.map((item) => `
+        <article class="image-card ${item.id === state.activeItemId ? "is-active" : ""}" data-id="${item.id}">
+          <div class="compare">
+            <div class="preview-cell">
+              <img src="${item.previewUrl}" alt="${escapeHtml(item.originalName)} 原图">
+              <div class="preview-label">原图</div>
+            </div>
+            <div class="preview-cell">
+              ${item.resultUrl ? `<img src="${item.resultUrl}" alt="${escapeHtml(item.originalName)} 处理后 icon">` : '<div class="preview-placeholder">等待结果</div>'}
+              <div class="preview-label">icon 结果</div>
+            </div>
+          </div>
+          <div class="card-info">
+            <div class="file-row">
+              <div class="file-name" title="${escapeHtml(item.originalName)}">${escapeHtml(item.originalName)}</div>
+              <span class="status-pill ${itemStatusClass(item.status)}">${statusText[item.status]}</span>
+            </div>
+            <div class="review-row">
+              <span>${item.outputSize ? `${item.outputSize} × ${item.outputSize}` : "未输出"}</span>
+              <span>${item.svgBlob ? "SVG 已生成" : dom.vectorizeMode.value !== "off" && item.status === "done" ? "SVG 未生成" : "PNG"}</span>
+              <button class="review-mark ${item.approved ? "is-approved" : ""}" type="button" data-action="toggle-approve">
+                ${item.approved ? "通过" : "待调整"}
+              </button>
+            </div>
+            <div class="card-actions">
+              <button class="icon-btn" type="button" title="下载 PNG" data-action="download">PNG</button>
+              <button class="icon-btn" type="button" title="下载 SVG" data-action="download-svg">SVG</button>
+              <button class="icon-btn" type="button" title="重新处理" data-action="reprocess">重跑</button>
+              <button class="icon-btn" type="button" title="删除" data-action="delete">删除</button>
+              <button class="icon-btn" type="button" title="查看错误" data-action="error">详情</button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function updateControls() {
+      dom.startBatchBtn.disabled = state.isProcessing || !state.items.some((item) => item.status === "pending" || item.status === "failed");
+      dom.rerunFailedBtn.disabled = state.isProcessing || !state.items.some((item) => item.status === "failed");
+      dom.downloadZipBtn.disabled = state.isProcessing || !state.items.some((item) => item.status === "done");
+      dom.clearProjectBtn.disabled = state.isProcessing && state.items.length > 0;
+      dom.headerUploadBtn.disabled = state.isProcessing;
+    }
+
+    function updateProgress() {
+      const total = state.currentBatchTotal || state.items.length;
+      const done = state.isProcessing ? state.currentBatchDone : state.items.filter((item) => item.status === "done").length;
+      const percent = total ? Math.round(done / total * 100) : 0;
+      dom.progressText.textContent = `总进度 ${done} / ${total}`;
+      dom.progressPercent.textContent = `${percent}%`;
+      dom.progressBar.style.width = `${percent}%`;
+    }
+
+    function renderLogs() {
+      dom.logBox.innerHTML = state.logs.map((entry) => `
+        <div class="log-line">
+          <span class="log-time">${entry.time}</span>
+          <span>${escapeHtml(entry.message)}</span>
+        </div>
+      `).join("");
+      dom.logBox.scrollTop = dom.logBox.scrollHeight;
+    }
+
+    /* =========================
+       审核与单项操作逻辑
+    ========================= */
+    async function handleCardAction(event) {
+      const button = event.target.closest("[data-action]");
+      if (!button) return;
+
+      const card = button.closest(".image-card");
+      const item = state.items.find((entry) => entry.id === card.dataset.id);
+      if (!item) return;
+
+      const action = button.dataset.action;
+      if (action === "download") downloadSingle(item);
+      if (action === "download-svg") downloadSingleSvg(item);
+      if (action === "toggle-approve") toggleApprove(item);
+      if (action === "delete") deleteItem(item);
+      if (action === "reprocess") await reprocessItem(item);
+      if (action === "error") showItemDetail(item);
+    }
+
+    function downloadSingle(item) {
+      if (!item.resultBlob) {
+        addLog(`${item.originalName} 还没有可下载结果。`);
+        return;
+      }
+      downloadBlob(item.resultBlob, item.outputName || makeUniqueOutputName(item.originalName, Number(dom.outputSize.value), item.id));
+      addLog(`已下载 ${item.originalName}`);
+    }
+
+    function downloadSingleSvg(item) {
+      if (!item.svgBlob) {
+        addLog(`${item.originalName} 还没有可下载 SVG。`);
+        return;
+      }
+      downloadBlob(item.svgBlob, item.svgName || makeUniqueSvgName(item.outputName || item.originalName, item.id));
+      addLog(`已下载 ${item.originalName} 的 SVG`);
+    }
+
+    function toggleApprove(item) {
+      item.approved = !item.approved;
+      addLog(`${item.originalName} 标记为：${item.approved ? "通过" : "待调整"}`);
+      renderCards();
+    }
+
+    function deleteItem(item) {
+      if (state.isProcessing) return;
+      revokeItemUrls(item);
+      state.items = state.items.filter((entry) => entry.id !== item.id);
+      addLog(`已删除 ${item.originalName}`);
+      renderAll();
+    }
+
+    async function reprocessItem(item) {
+      if (state.isProcessing) return;
+      item.status = "pending";
+      item.approved = false;
+      item.error = "";
+      revokeResultUrl(item);
+      renderAll();
+      await runItems([item], `开始重新处理 ${item.originalName}`);
+    }
+
+    function showItemDetail(item) {
+      const message = item.error || `${item.originalName}\n状态：${statusText[item.status]}\nPNG：${item.outputName || "未生成"}\nSVG：${item.svgName || "未生成"}\n审核：${item.approved ? "通过" : "待调整"}`;
+      alert(message);
+    }
+
+    /* =========================
+       导出逻辑
+    ========================= */
+    async function downloadAllAsZip() {
+      const doneItems = state.items.filter((item) => item.status === "done" && item.resultBlob);
+      if (!doneItems.length) {
+        addLog("没有已完成 icon 可导出。");
+        return;
+      }
+
+      if (!window.JSZip) {
+        alert("JSZip CDN 未加载，当前无法生成 ZIP。请联网后重新打开本 HTML，或逐张下载。");
+        addLog("ZIP 导出失败：JSZip 未加载。");
+        return;
+      }
+
+      const zip = new JSZip();
+      const iconsFolder = zip.folder("icons");
+      const svgFolder = zip.folder("svg");
+      const manifest = doneItems.map((item) => ({
+        originalFileName: item.originalName,
+        outputFileName: item.outputName,
+        svgFileName: item.svgName,
+        outputSize: item.outputSize,
+        backgroundType: "透明背景",
+        processingMode: dom.processingMode.value === "qwen" ? "千问图像编辑 API" : "本地 Canvas 线稿预览",
+        vectorizeMode: getVectorizeModeLabel(dom.vectorizeMode.value),
+        vectorThreshold: dom.vectorThreshold.value,
+        vectorStrokeWeight: dom.vectorStrokeWeight.value,
+        imageModel: dom.processingMode.value === "qwen" ? dom.openaiModel.value : "",
+        lineColor: dom.lineColor.value,
+        styleTemplate: getStyleLabel(dom.styleTemplate.value),
+        status: statusText[item.status],
+        review: item.approved ? "通过" : "待调整",
+        processedAt: item.processedAt
+      }));
+
+      doneItems.forEach((item) => {
+        iconsFolder.file(item.outputName, item.resultBlob);
+        if (item.svgBlob && item.svgName) svgFolder.file(item.svgName, item.svgBlob);
+      });
+      zip.file("manifest.json", JSON.stringify(manifest, null, 2));
+
+      addLog("开始生成 ZIP。");
+      const blob = await zip.generateAsync({ type: "blob" }, (metadata) => {
+        dom.progressPercent.textContent = `${Math.round(metadata.percent)}%`;
+        dom.progressBar.style.width = `${metadata.percent}%`;
+      });
+
+      downloadBlob(blob, `workflow01-icons-${Date.now()}.zip`);
+      addLog("ZIP 导出完成。");
+      updateProgress();
+    }
+
+    /* =========================
+       工具函数
+    ========================= */
+    function getStats() {
+      return {
+        total: state.items.length,
+        pending: state.items.filter((item) => item.status === "pending").length,
+        processing: state.items.filter((item) => item.status === "processing").length,
+        done: state.items.filter((item) => item.status === "done").length,
+        failed: state.items.filter((item) => item.status === "failed").length
+      };
+    }
+
+    function itemStatusClass(status) {
+      if (status === "processing") return "status-processing";
+      if (status === "done") return "status-done";
+      if (status === "failed") return "status-failed";
+      return "status-pending";
+    }
+
+    function nodeStatusClass(status) {
+      if (status === "processing") return "status-processing";
+      if (status === "done") return "status-done";
+      return "status-pending";
+    }
+
+    function addLog(message) {
+      const time = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+      state.logs.push({ time, message });
+      if (state.logs.length > 300) state.logs.shift();
+      renderLogs();
+    }
+
+    function clearLogs() {
+      state.logs = [];
+      renderLogs();
+      addLog("日志已清空。");
+    }
+
+    function clearProject() {
+      if (state.isProcessing) return;
+      state.items.forEach(revokeItemUrls);
+      state.items = [];
+      state.activeItemId = null;
+      state.currentBatchTotal = 0;
+      state.currentBatchDone = 0;
+      state.workflowStatus = Object.fromEntries(workflowNodes.map((node) => [node.id, "idle"]));
+      addLog("项目已清空。");
+      renderAll();
+    }
+
+    function revokeItemUrls(item) {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      revokeResultUrl(item);
+    }
+
+    function revokeResultUrl(item) {
+      if (item.resultUrl) URL.revokeObjectURL(item.resultUrl);
+      if (item.svgUrl) URL.revokeObjectURL(item.svgUrl);
+      item.resultUrl = "";
+      item.resultBlob = null;
+      item.svgUrl = "";
+      item.svgBlob = null;
+      item.svgName = "";
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+    }
+
+    function makeOutputName(originalName, size) {
+      const base = originalName.replace(/\.[^.]+$/, "");
+      return `${sanitizeFileName(base)}_icon_${size}.png`;
+    }
+
+    function makeUniqueOutputName(originalName, size, itemId) {
+      const base = sanitizeFileName(originalName.replace(/\.[^.]+$/, ""));
+      const usedNames = new Set(
+        state.items
+          .filter((item) => item.id !== itemId)
+          .map((item) => item.outputName)
+          .filter(Boolean)
+      );
+      let candidate = `${base}_icon_${size}.png`;
+      let counter = 2;
+      while (usedNames.has(candidate)) {
+        candidate = `${base}_icon_${size}_${counter}.png`;
+        counter += 1;
+      }
+      return candidate;
+    }
+
+    function makeUniqueSvgName(outputName, itemId) {
+      const base = sanitizeFileName(String(outputName || "icon").replace(/\.[^.]+$/, ""));
+      const usedNames = new Set(
+        state.items
+          .filter((item) => item.id !== itemId)
+          .map((item) => item.svgName)
+          .filter(Boolean)
+      );
+      let candidate = `${base}.svg`;
+      let counter = 2;
+      while (usedNames.has(candidate)) {
+        candidate = `${base}_${counter}.svg`;
+        counter += 1;
+      }
+      return candidate;
+    }
+
+    function sanitizeFileName(name) {
+      return name
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, "_")
+        .replace(/\s+/g, "_")
+        .slice(0, 120) || "icon";
+    }
+
+    function getBackgroundLabel(value) {
+      const labels = {
+        transparent: "透明背景",
+        white: "白色背景",
+        custom: `自定义背景色 ${dom.backgroundColor.value}`
+      };
+      return labels[value] || value;
+    }
+
+    function getStyleLabel(value) {
+      const option = Array.from(dom.styleTemplate.options).find((entry) => entry.value === value);
+      return option ? option.textContent : value;
+    }
+
+    function getVectorizeModeLabel(value) {
+      const labels = {
+        "browser-potrace": "浏览器 Potrace SVG",
+        potrace: "后端 Potrace SVG",
+        off: "关闭"
+      };
+      return labels[value] || value;
+    }
+
+    function roundedRect(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + width - r, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+      ctx.lineTo(x + width, y + height - r);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      ctx.lineTo(x + r, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function nextFrame() {
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    }
+  </script>
+</body>
+</html>
