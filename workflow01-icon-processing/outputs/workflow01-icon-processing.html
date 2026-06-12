@@ -1256,31 +1256,27 @@
 
     function applyRuntimeDefaults() {
       const params = new URLSearchParams(window.location.search);
-      const apiBaseFromUrl = params.get("apiBase");
-      if (apiBaseFromUrl) localStorage.setItem("workflow01ApiBase", apiBaseFromUrl);
+      const apiBaseFromUrl = normalizeApiBase(params.get("apiBase"));
 
-      dom.openaiEndpoint.value = defaultQwenEndpoint();
-      dom.vectorizeEndpoint.value = defaultVectorEndpoint();
+      dom.openaiEndpoint.value = defaultQwenEndpoint(apiBaseFromUrl);
+      dom.vectorizeEndpoint.value = defaultVectorEndpoint(apiBaseFromUrl);
     }
 
-    function defaultQwenEndpoint() {
-      const apiBase = getConfiguredApiBase();
+    function defaultQwenEndpoint(apiBase) {
       if (apiBase) return `${apiBase}/qwen-image-edit`;
       if (isLocalRuntime()) return "http://127.0.0.1:8789/qwen-image-edit";
       if (isGitHubPagesRuntime()) return "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation";
       return `${window.location.origin}/api/qwen-image-edit`;
     }
 
-    function defaultVectorEndpoint() {
-      const apiBase = getConfiguredApiBase();
+    function defaultVectorEndpoint(apiBase) {
       if (apiBase) return `${apiBase}/vectorize-png`;
       if (isLocalRuntime()) return "http://127.0.0.1:8789/vectorize-png";
       return `${window.location.origin}/api/vectorize-png`;
     }
 
-    function getConfiguredApiBase() {
-      const raw = localStorage.getItem("workflow01ApiBase") || "";
-      return raw.trim().replace(/\/+$/, "");
+    function normalizeApiBase(value) {
+      return String(value || "").trim().replace(/\/+$/, "");
     }
 
     function isLocalRuntime() {
@@ -1720,7 +1716,7 @@
         return await parseQwenImageResponse(response);
       } catch (error) {
         if (error && error.name === "TypeError") {
-          throw new Error("浏览器无法连接千问图像接口。常见原因：网络不可达、浏览器/CORS 拦截、DashScope 域名被拦截，或本地环境限制。建议把“接口地址”改为 http://localhost:8789/qwen-image-edit，并由本地代理转发到千问。");
+          throw new Error("浏览器无法连接千问图像接口。GitHub Pages 默认直连 DashScope；请确认网络可访问 DashScope、接口地址没有被改错，并已填写有效 DashScope API Key。若公司网络拦截直连，可用 ?apiBase=https://你的后端域名 指向代理服务。");
         }
         throw error;
       }
