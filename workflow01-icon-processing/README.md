@@ -2,6 +2,8 @@
 
 批量 PNG 照片转透明线稿 icon，并通过 Potrace 导出 SVG。
 
+当前线上版默认由用户自行填写 DashScope API Key，GitHub Pages 环境不再读取历史缓存里的 apiBase。
+
 ## 功能
 
 - 上传多张 PNG
